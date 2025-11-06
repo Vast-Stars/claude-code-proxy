@@ -1,9 +1,14 @@
 import os
 import sys
+from datetime import datetime
+from typing import Dict, Any, Optional
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Configuration
 class Config:
-    def __init__(self):
+    def __init__(self) -> None:
         self.openai_api_key = os.environ.get("OPENAI_API_KEY")
         if not self.openai_api_key:
             raise ValueError("OPENAI_API_KEY not found in environment variables")
@@ -30,7 +35,23 @@ class Config:
         self.middle_model = os.environ.get("MIDDLE_MODEL", self.big_model)
         self.small_model = os.environ.get("SMALL_MODEL", "gpt-4o-mini")
         
-    def validate_api_key(self):
+        # Traffic logging settings - combined parameter
+        # 合并为单个record_traffic参数控制请求和响应日志记录，默认开启
+        self.record_traffic = os.environ.get("RECORD_TRAFFIC", "true").lower() == "true"
+        # Generate timestamp in MM-DD-HHMMSS format (server startup time)
+        timestamp = datetime.now().strftime("%m-%d-%H%M%S")
+        # Use a single traffic log path with timestamp
+        self.traffic_log_path = os.environ.get("TRAFFIC_LOG_PATH", f"./logs/traffic_{timestamp}.jsonl")
+        
+        # Model type configuration - default to openai_compatible
+        self.model_type = os.environ.get("MODEL_TYPE", "openai_compatible").lower()
+        # Validate model type
+        valid_model_types = ["openai_compatible", "claude-api"]
+        if self.model_type not in valid_model_types:
+            logger.warning(f"Invalid MODEL_TYPE: {self.model_type}. Using default: openai_compatible")
+            self.model_type = "openai_compatible"
+        
+    def validate_api_key(self) -> bool:
         """Basic API key validation"""
         if not self.openai_api_key:
             return False
@@ -39,7 +60,7 @@ class Config:
             return False
         return True
         
-    def validate_client_api_key(self, client_api_key):
+    def validate_client_api_key(self, client_api_key: str) -> bool:
         """Validate client's Anthropic API key"""
         # If no ANTHROPIC_API_KEY is set in environment, skip validation
         if not self.anthropic_api_key:
@@ -48,7 +69,7 @@ class Config:
         # Check if the client's API key matches the expected value
         return client_api_key == self.anthropic_api_key
     
-    def get_custom_headers(self):
+    def get_custom_headers(self) -> Dict[str, str]:
         """Get custom headers from environment variables"""
         custom_headers = {}
         
@@ -69,9 +90,5 @@ class Config:
         
         return custom_headers
 
-try:
-    config = Config()
-    print(f" Configuration loaded: API_KEY={'*' * 20}..., BASE_URL='{config.openai_base_url}'")
-except Exception as e:
-    print(f"=4 Configuration Error: {e}")
-    sys.exit(1)
+# 不在这里实例化，而是在main.py中加载环境变量后再实例化
+# 这样可以确保环境变量在配置对象创建之前被正确加载

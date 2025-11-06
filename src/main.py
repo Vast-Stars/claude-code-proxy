@@ -1,47 +1,104 @@
-from fastapi import FastAPI
-from src.api.endpoints import router as api_router
+from fastapi import FastAPI, Depends
 import uvicorn
 import sys
-from src.core.config import config
+import os
+import argparse
+from datetime import datetime
+from src.core.config import Config
+from src.core.logging import configure_logging
+from src.core.model_manager import ModelManager
+from src.api import endpoints
+from dotenv import load_dotenv
+from src.core.traffic_logger import TrafficLogger
 
+# 创建FastAPI应用实例
 app = FastAPI(title="Claude-to-OpenAI API Proxy", version="1.0.0")
 
-app.include_router(api_router)
+# 全局配置和模型管理器实例
+app.state.config = None
+app.state.model_manager = None
+app.state.traffic_logger = None
+
+# 注册路由（不再需要依赖注入，直接从request.app.state获取配置）
+app.include_router(endpoints.router)
 
 
-def main():
-    if len(sys.argv) > 1 and sys.argv[1] == "--help":
-        print("Claude-to-OpenAI API Proxy v1.0.0")
-        print("")
-        print("Usage: python src/main.py")
-        print("")
-        print("Required environment variables:")
-        print("  OPENAI_API_KEY - Your OpenAI API key")
-        print("")
-        print("Optional environment variables:")
-        print("  ANTHROPIC_API_KEY - Expected Anthropic API key for client validation")
-        print("                      If set, clients must provide this exact API key")
-        print(
-            f"  OPENAI_BASE_URL - OpenAI API base URL (default: https://api.openai.com/v1)"
-        )
-        print(f"  BIG_MODEL - Model for opus requests (default: gpt-4o)")
-        print(f"  MIDDLE_MODEL - Model for sonnet requests (default: gpt-4o)")
-        print(f"  SMALL_MODEL - Model for haiku requests (default: gpt-4o-mini)")
-        print(f"  HOST - Server host (default: 0.0.0.0)")
-        print(f"  PORT - Server port (default: 8082)")
-        print(f"  LOG_LEVEL - Logging level (default: WARNING)")
-        print(f"  MAX_TOKENS_LIMIT - Token limit (default: 4096)")
-        print(f"  MIN_TOKENS_LIMIT - Minimum token limit (default: 100)")
-        print(f"  REQUEST_TIMEOUT - Request timeout in seconds (default: 90)")
-        print("")
-        print("Model mapping:")
-        print(f"  Claude haiku models -> {config.small_model}")
-        print(f"  Claude sonnet/opus models -> {config.big_model}")
-        sys.exit(0)
+def main() -> None:
+    # 创建参数解析器
+    # 预先生成时间戳格式示例
+    timestamp_example = datetime.now().strftime("%m-%d-%H%M%S")
+
+    parser = argparse.ArgumentParser(
+        prog="Claude-to-OpenAI API Proxy",
+        description="A proxy server that enables Claude Code to work with OpenAI-compatible API providers.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=f"""
+Required environment variables:
+  OPENAI_API_KEY - Your OpenAI API key
+
+Optional environment variables:
+  ANTHROPIC_API_KEY - Expected Anthropic API key for client validation
+                      If set, clients must provide this exact API key
+  OPENAI_BASE_URL - OpenAI API base URL (default: https://api.openai.com/v1)
+  BIG_MODEL - Model for opus requests (default: gpt-4o)
+  MIDDLE_MODEL - Model for sonnet requests (default: gpt-4o)
+  SMALL_MODEL - Model for haiku requests (default: gpt-4o-mini)
+  HOST - Server host (default: 0.0.0.0)
+  PORT - Server port (default: 8082)
+  LOG_LEVEL - Logging level (default: WARNING)
+  MAX_TOKENS_LIMIT - Token limit (default: 4096)
+  MIN_TOKENS_LIMIT - Minimum token limit (default: 100)
+  REQUEST_TIMEOUT - Request timeout in seconds (default: 90)
+  RECORD_TRAFFIC - Enable traffic logging for requests and responses (default: true)
+  TRAFFIC_LOG_PATH - Path for traffic logs (default: ./logs/traffic_{timestamp_example}.jsonl)
+
+Model mapping:
+  Claude haiku models -> [small_model]
+  Claude sonnet/opus models -> [big_model]
+        """
+    )
+
+    # 添加参数
+    parser.add_argument(
+        "--env-file",
+        type=str,
+        default=".env",
+        help="Path to the environment variables file (default: .env)",
+    )
+
+    # 解析参数
+    args = parser.parse_args()
+
+    # 加载环境变量
+    load_dotenv(dotenv_path=args.env_file)
+    print(f"🔧 Environment variables loaded from {args.env_file}")
+    
+    # 实例化配置对象
+    try:
+        config = Config()
+        print(f"✅ Configuration loaded successfully")
+        # 配置日志系统
+        configure_logging(config)
+        
+        # 创建模型管理器
+        model_manager = ModelManager(config)
+        
+        # 创建流量记录器
+        
+        traffic_logger = TrafficLogger(config.traffic_log_path)
+        
+        # 存储到app.state中，供路由使用
+        app.state.config = config
+        app.state.model_manager = model_manager
+        app.state.traffic_logger = traffic_logger
+        
+    except Exception as e:
+        print(f"❌ Configuration Error: {e}")
+        sys.exit(1)
 
     # Configuration summary
     print("🚀 Claude-to-OpenAI API Proxy v1.0.0")
-    print(f"✅ Configuration loaded successfully")
+    print(f"   Environment File: {args.env_file}")
     print(f"   OpenAI Base URL: {config.openai_base_url}")
     print(f"   Big Model (opus): {config.big_model}")
     print(f"   Middle Model (sonnet): {config.middle_model}")
@@ -49,23 +106,17 @@ def main():
     print(f"   Max Tokens Limit: {config.max_tokens_limit}")
     print(f"   Request Timeout: {config.request_timeout}s")
     print(f"   Server: {config.host}:{config.port}")
-    print(f"   Client API Key Validation: {'Enabled' if config.anthropic_api_key else 'Disabled'}")
+    print(
+        f"   Client API Key Validation: {'Enabled' if config.anthropic_api_key else 'Disabled'}"
+    )
+    print(f"   Traffic Logging: {'Enabled' if config.record_traffic else 'Disabled'}")
     print("")
-
-    # Parse log level - extract just the first word to handle comments
-    log_level = config.log_level.split()[0].lower()
-    
-    # Validate and set default if invalid
-    valid_levels = ['debug', 'info', 'warning', 'error', 'critical']
-    if log_level not in valid_levels:
-        log_level = 'info'
 
     # Start server
     uvicorn.run(
         "src.main:app",
         host=config.host,
         port=config.port,
-        log_level=log_level,
         reload=False,
     )
 

@@ -1,5 +1,3 @@
-from src.core.config import config
-
 class ModelManager:
     def __init__(self, config):
         self.config = config
@@ -27,4 +25,4 @@ class ModelManager:
             # Default to big model for unknown models
             return self.config.big_model
 
-model_manager = ModelManager(config)
+# 不再在这里实例化，而是在main.py中创建并注入到应用中

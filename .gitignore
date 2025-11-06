@@ -173,5 +173,7 @@ poetry.toml
 # LSP config files
 pyrightconfig.json
 
+# logfile
+logs/*
 # End of https://www.toptal.com/developers/gitignore/api/python
 n
