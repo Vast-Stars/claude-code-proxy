@@ -1,16 +1,13 @@
-from fastapi import APIRouter, HTTPException, Request, Header, Depends
+from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
-from datetime import datetime
 import json
 import asyncio
 import traceback
-import uuid
-from typing import Optional, Dict, Any, AsyncGenerator, Union
+from typing import Optional, Dict, Any, AsyncGenerator
 from src.core.traffic_logger import TrafficLogger
 from src.core.logging import logger
 
-from src.core.client import OpenAIClient
-from src.models.claude import ClaudeMessagesRequest, ClaudeTokenCountRequest
+from src.models.claude import ClaudeMessagesRequest
 from src.conversion.request_converter import convert_claude_to_openai
 from src.conversion.response_converter import (
     convert_openai_to_claude_response,

@@ -1,7 +1,7 @@
 import json
 import os
 import datetime
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 import threading
 import uuid
 

@@ -1,21 +1,14 @@
-from fastapi import APIRouter, HTTPException, Request, Header, Depends
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi import APIRouter, HTTPException, Request, Header
+from fastapi.responses import JSONResponse
 from datetime import datetime
-import json
 import asyncio
 import traceback
 import uuid
-from typing import Optional, Dict, Any, AsyncGenerator, Union
+from typing import Optional, Dict, Any, Union
 
 from src.core.logging import logger
 
-from src.core.client import OpenAIClient
 from src.models.claude import ClaudeMessagesRequest, ClaudeTokenCountRequest
-from src.conversion.request_converter import convert_claude_to_openai
-from src.conversion.response_converter import (
-    convert_openai_to_claude_response,
-    convert_openai_streaming_to_claude_with_cancellation,
-)
 from src.conversion.openai import query_openai
 
 router = APIRouter()
@@ -51,7 +44,7 @@ async def validate_api_key(
 
     # Validate the client API key
     if not client_api_key or not config.validate_client_api_key(client_api_key):
-        logger.warning(f"Invalid API key provided by client")
+        logger.warning("Invalid API key provided by client")
         raise HTTPException(
             status_code=401,
             detail="Invalid API key. Please provide a valid Anthropic API key.",

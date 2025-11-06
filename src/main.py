@@ -1,7 +1,6 @@
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI
 import uvicorn
 import sys
-import os
 import argparse
 from datetime import datetime
 from src.core.config import Config
@@ -76,7 +75,7 @@ Model mapping:
     # 实例化配置对象
     try:
         config = Config()
-        print(f"✅ Configuration loaded successfully")
+        print("✅ Configuration loaded successfully")
         # 配置日志系统
         configure_logging(config)
         
