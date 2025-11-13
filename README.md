@@ -51,10 +51,10 @@ docker compose up -d
 ### 4. Use with Claude Code
 
 ```bash
-# If ANTHROPIC_API_KEY is not set in the proxy:
+# If server_valid_key is not set in the proxy:
 ANTHROPIC_BASE_URL=http://localhost:8082 ANTHROPIC_API_KEY="any-value" claude
 
-# If ANTHROPIC_API_KEY is set in the proxy:
+# If server_valid_key is set in the proxy:
 ANTHROPIC_BASE_URL=http://localhost:8082 ANTHROPIC_API_KEY="exact-matching-key" claude
 ```
 
@@ -70,7 +70,7 @@ The application automatically loads environment variables from a `.env` file in 
 
 **Security:**
 
-- `ANTHROPIC_API_KEY` - Expected Anthropic API key for client validation
+- `server_valid_key` - Expected Anthropic API key for client validation
   - If set, clients must provide this exact API key to access the proxy
   - If not set, any API key will be accepted
 

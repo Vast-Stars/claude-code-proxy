@@ -9,6 +9,9 @@ from src.core.model_manager import ModelManager
 from src.api import endpoints
 from dotenv import load_dotenv
 from src.core.traffic_logger import TrafficLogger
+from logging import getLogger
+
+logger = getLogger(__name__)
 
 # 创建FastAPI应用实例
 app = FastAPI(title="Claude-to-OpenAI API Proxy", version="1.0.0")
@@ -20,6 +23,51 @@ app.state.traffic_logger = None
 
 # 注册路由（不再需要依赖注入，直接从request.app.state获取配置）
 app.include_router(endpoints.router)
+
+
+@app.on_event("startup")
+async def startup_event():
+    """应用启动时初始化配置和组件"""
+    try:
+        # 尝试加载环境变量文件
+        load_dotenv()
+        print("🔧 Environment variables loaded")
+        
+        # 实例化配置对象
+        config = Config()
+        print("✅ Configuration loaded successfully")
+        # 配置日志系统
+        configure_logging(config)
+        
+        # 创建模型管理器
+        model_manager = ModelManager(config)
+        
+        # 创建流量记录器
+        traffic_logger = TrafficLogger(config.traffic_log_path)
+        
+        # 存储到app.state中，供路由使用
+        app.state.config = config
+        app.state.model_manager = model_manager
+        app.state.traffic_logger = traffic_logger
+        
+        # 配置摘要
+        print("🚀 Claude-to-OpenAI API Proxy v1.0.0")
+        print(f"   OpenAI Base URL: {config.openai_base_url}")
+        print(f"   Big Model (opus): {config.big_model}")
+        print(f"   Middle Model (sonnet): {config.middle_model}")
+        print(f"   Small Model (haiku): {config.small_model}")
+        print(f"   Max Tokens Limit: {config.max_tokens_limit}")
+        print(f"   Request Timeout: {config.request_timeout}s")
+        print(f"   Server: {config.host}:{config.port}")
+        print(
+            f"   Client API Key Validation: {'Enabled' if config.server_valid_key else 'Disabled'}"
+        )
+        print(f"   Traffic Logging: {'Enabled' if config.record_traffic else 'Disabled'}")
+        print("")
+        
+    except Exception as e:
+        logger.exception(f"❌ Configuration Error during startup: {e}")
+        sys.exit(1)
 
 
 def main() -> None:
@@ -36,7 +84,7 @@ Required environment variables:
   OPENAI_API_KEY - Your OpenAI API key
 
 Optional environment variables:
-  ANTHROPIC_API_KEY - Expected Anthropic API key for client validation
+  server_valid_key - Expected Anthropic API key for client validation
                       If set, clients must provide this exact API key
   OPENAI_BASE_URL - OpenAI API base URL (default: https://api.openai.com/v1)
   BIG_MODEL - Model for opus requests (default: gpt-4o)
@@ -72,50 +120,14 @@ Model mapping:
     load_dotenv(dotenv_path=args.env_file)
     print(f"🔧 Environment variables loaded from {args.env_file}")
     
-    # 实例化配置对象
-    try:
-        config = Config()
-        print("✅ Configuration loaded successfully")
-        # 配置日志系统
-        configure_logging(config)
-        
-        # 创建模型管理器
-        model_manager = ModelManager(config)
-        
-        # 创建流量记录器
-        
-        traffic_logger = TrafficLogger(config.traffic_log_path)
-        
-        # 存储到app.state中，供路由使用
-        app.state.config = config
-        app.state.model_manager = model_manager
-        app.state.traffic_logger = traffic_logger
-        
-    except Exception as e:
-        print(f"❌ Configuration Error: {e}")
-        sys.exit(1)
-
-    # Configuration summary
-    print("🚀 Claude-to-OpenAI API Proxy v1.0.0")
-    print(f"   Environment File: {args.env_file}")
-    print(f"   OpenAI Base URL: {config.openai_base_url}")
-    print(f"   Big Model (opus): {config.big_model}")
-    print(f"   Middle Model (sonnet): {config.middle_model}")
-    print(f"   Small Model (haiku): {config.small_model}")
-    print(f"   Max Tokens Limit: {config.max_tokens_limit}")
-    print(f"   Request Timeout: {config.request_timeout}s")
-    print(f"   Server: {config.host}:{config.port}")
-    print(
-        f"   Client API Key Validation: {'Enabled' if config.anthropic_api_key else 'Disabled'}"
-    )
-    print(f"   Traffic Logging: {'Enabled' if config.record_traffic else 'Disabled'}")
-    print("")
-
+    # 创建临时配置来获取host和port
+    temp_config = Config()
+    
     # Start server
     uvicorn.run(
         "src.main:app",
-        host=config.host,
-        port=config.port,
+        host=temp_config.host,
+        port=temp_config.port,
         reload=False,
     )
 

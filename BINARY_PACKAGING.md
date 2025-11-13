@@ -123,7 +123,7 @@ pyinstaller --onefile src/main.py
 export OPENAI_API_KEY="your-api-key-here"
 
 # Optional environment variables
-export ANTHROPIC_API_KEY="anthropic-key"
+export server_valid_key="anthropic-key"
 export HOST="0.0.0.0"
 export PORT="8082"
 export LOG_LEVEL="INFO"
@@ -163,7 +163,7 @@ scp claude-code-proxy-single user@server:/opt/claude-proxy/
 # 2. Set environment variables
 cat > /opt/claude-proxy/.env << EOF
 OPENAI_API_KEY=sk-your-actual-key
-ANTHROPIC_API_KEY=your-anthropic-key
+server_valid_key=your-anthropic-key
 HOST=0.0.0.0
 PORT=8082
 LOG_LEVEL=WARNING

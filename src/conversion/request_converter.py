@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 def convert_claude_to_openai(
-    claude_request: ClaudeMessagesRequest, model_manager,config: Config
+    claude_request: ClaudeMessagesRequest, model_manager, config: Config
 ) -> Dict[str, Any]:
     """Convert Claude API request format to OpenAI format."""
 
@@ -72,7 +72,7 @@ def convert_claude_to_openai(
                     openai_messages.extend(tool_results)
 
         i += 1
-    
+
     # Build OpenAI request
     openai_request = {
         "model": openai_model,
@@ -92,6 +92,14 @@ def convert_claude_to_openai(
         openai_request["stop"] = claude_request.stop_sequences
     if claude_request.top_p is not None:
         openai_request["top_p"] = claude_request.top_p
+
+    # 如果是结尾是assistant，需要强制设置thinking为False
+    if openai_request["messages"][-1]["role"] == Constants.ROLE_ASSISTANT:
+        if "extra_body" not in openai_request:
+            openai_request["extra_body"] = {}
+        openai_request["extra_body"]["thinking"] = {
+            "type": "disabled",
+        }
 
     # Convert tools
     if claude_request.tools:
@@ -133,7 +141,7 @@ def convert_claude_user_message(msg: ClaudeMessage) -> Dict[str, Any]:
     """Convert Claude user message to OpenAI format."""
     if msg.content is None:
         return {"role": Constants.ROLE_USER, "content": ""}
-    
+
     if isinstance(msg.content, str):
         return {"role": Constants.ROLE_USER, "content": msg.content}
 
@@ -172,7 +180,7 @@ def convert_claude_assistant_message(msg: ClaudeMessage) -> Dict[str, Any]:
 
     if msg.content is None:
         return {"role": Constants.ROLE_ASSISTANT, "content": None}
-    
+
     if isinstance(msg.content, str):
         return {"role": Constants.ROLE_ASSISTANT, "content": msg.content}
 

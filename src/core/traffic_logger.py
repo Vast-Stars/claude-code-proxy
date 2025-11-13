@@ -21,7 +21,7 @@ class TrafficLogger:
         sub_type = "unknown"
         if "model" in request_data.get("body", {}):
             model = request_data["body"]["model"]
-        system_prompt = request_data.get("body", {}).get("system", [])
+        system_prompt = request_data.get("body", {}).get("system", []) or []
         if len(system_prompt) == 1 and system_prompt[0]['text'] == SP_SUMMARY:
             sub_type = "summary"
         elif len(system_prompt) == 1 and system_prompt[0]['text'] == SP_IS_NEW_TOPIC:
